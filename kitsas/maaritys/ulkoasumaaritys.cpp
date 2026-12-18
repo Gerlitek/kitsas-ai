@@ -26,6 +26,10 @@
 #include <QStyle>
 #include <QStyleFactory>
 #include <QStyleHints>
+#include <QProxyStyle>
+#include <QFontDatabase>
+#include <QStyleOption>
+#include <QPainter>
 #if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
 #include <QAccessibilityHints>
 #endif
@@ -42,7 +46,8 @@ namespace {
 enum TeemaAsetus {
     JarjestelmanTeema = 0,
     VaaleaTeema = 1,
-    TummaTeema = 2
+    TummaTeema = 2,
+    GerlitekTeema = 3
 };
 
 // Linuxissa järjestelmän väriteemaa ei saada käyttöön luotettavasti.
@@ -169,6 +174,124 @@ QPalette fusionLightPalette()
     return palette;
 }
 
+// Tumma teema, jossa on sinertävän tummat pinnat ja orkideanpunainen korostus.
+QPalette gerlitekPalette()
+{
+    QPalette palette = fusionStandardPalette();
+    const QColor window(0x15, 0x19, 0x23);
+    const QColor base(0x0F, 0x11, 0x15);
+    const QColor alternate(0x1B, 0x20, 0x30);
+    const QColor button(0x25, 0x2D, 0x3F);
+    const QColor text(0xE7, 0xE8, 0xEA);
+    const QColor korostus(0xE8, 0x5A, 0xA5);
+    // Valinnan tausta on korostusväriä tummempi, jotta valkoinen teksti erottuu siitä.
+    const QColor highlight(0xB2, 0x3F, 0x7C);
+    const QColor disabledText(0x6B, 0x72, 0x80);
+
+    palette.setColor(QPalette::Window, window);
+    palette.setColor(QPalette::WindowText, text);
+    palette.setColor(QPalette::Base, base);
+    palette.setColor(QPalette::AlternateBase, alternate);
+    palette.setColor(QPalette::ToolTipBase, alternate);
+    palette.setColor(QPalette::ToolTipText, text);
+    palette.setColor(QPalette::Text, text);
+    palette.setColor(QPalette::Button, button);
+    palette.setColor(QPalette::ButtonText, text);
+    palette.setColor(QPalette::BrightText, QColor(0xFF, 0x6B, 0x6B));
+    palette.setColor(QPalette::Link, korostus);
+    palette.setColor(QPalette::LinkVisited, QColor(0xB9, 0x8A, 0xE0));
+    palette.setColor(QPalette::Highlight, highlight);
+    palette.setColor(QPalette::HighlightedText, Qt::white);
+    palette.setColor(QPalette::Light, QColor(0x4A, 0x55, 0x70));
+    palette.setColor(QPalette::Midlight, QColor(0x33, 0x3D, 0x54));
+    palette.setColor(QPalette::Mid, QColor(0x25, 0x2D, 0x3F));
+    palette.setColor(QPalette::Dark, QColor(0x0A, 0x0C, 0x10));
+    palette.setColor(QPalette::Shadow, QColor(0x05, 0x06, 0x08));
+    palette.setColor(QPalette::PlaceholderText, QColor(0x7F, 0x86, 0x94));
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+    palette.setColor(QPalette::Accent, korostus);
+#endif
+    setDisabledGroup(palette, disabledText, window, base, alternate,
+                     QColor(0x3A, 0x2A, 0x3A), disabledText);
+    return palette;
+}
+
+// Fusion piirtää valintaruutujen ja -nappien reunat ikkunan väriä tummempina,
+// jolloin ne eivät erotu hyvin tummalta taustalta. Tyyli piirtää niille
+// näkyvän reunan.
+class GerlitekTyyli : public QProxyStyle
+{
+public:
+    GerlitekTyyli() : QProxyStyle(QStyleFactory::create("Fusion")) {}
+
+    void drawPrimitive(PrimitiveElement element, const QStyleOption *option,
+                       QPainter *painter, const QWidget *widget) const override
+    {
+        QProxyStyle::drawPrimitive(element, option, painter, widget);
+        if (element != PE_IndicatorRadioButton && element != PE_IndicatorCheckBox)
+            return;
+
+        const bool valittu = option->state & (State_On | State_NoChange);
+        QColor reuna = option->palette.color(QPalette::Light);
+        if (!(option->state & State_Enabled))
+            reuna = option->palette.color(QPalette::Active, QPalette::Midlight);
+        else if (valittu)
+            reuna = option->palette.color(QPalette::Link);
+
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->setPen(QPen(reuna, 1));
+        painter->setBrush(Qt::NoBrush);
+        if (element == PE_IndicatorRadioButton)
+            painter->drawEllipse(QRectF(option->rect).adjusted(1.5, 1.5, -1.5, -1.5));
+        else
+            painter->drawRoundedRect(QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5), 2, 2);
+        painter->restore();
+    }
+};
+
+QString alkuperainenTyyli;
+bool gerlitekTyyliKaytossa = false;
+bool interLadattu = false;
+
+// Gerlitek-teeman oletuskirjasin on sovelluksen mukana tuleva Inter.
+QFont gerlitekFontti()
+{
+    if (!interLadattu) {
+        interLadattu = true;
+        QFontDatabase::addApplicationFont(":/aloitus/Inter-Regular.ttf");
+        QFontDatabase::addApplicationFont(":/aloitus/Inter-Bold.ttf");
+        QFontDatabase::addApplicationFont(":/aloitus/Inter-Italic.ttf");
+    }
+    QFont fontti = UlkoasuMaaritys::oletusfontti__;
+    fontti.setFamilies({"Inter"});
+    return fontti;
+}
+
+void asetaTyyli(QApplication &app, bool gerlitek)
+{
+    if (gerlitek == gerlitekTyyliKaytossa)
+        return;
+    if (gerlitek) {
+        alkuperainenTyyli = app.style()->name();
+        app.setStyle(new GerlitekTyyli);
+    } else {
+        app.setStyle(QStyleFactory::create(alkuperainenTyyli));
+    }
+    gerlitekTyyliKaytossa = gerlitek;
+}
+
+// Palauttaa teema-asetusta vastaavan kiinteän paletin.
+QPalette teemanPaletti(int teema)
+{
+    if (teema == GerlitekTeema)
+        return gerlitekPalette();
+    const bool tumma = teema == TummaTeema
+            || (teema == JarjestelmanTeema
+                && QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark);
+    return tumma ? fusionDarkPalette() : fusionLightPalette();
+}
+
 #if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
 int valittuTeema = JarjestelmanTeema;
 
@@ -187,6 +310,7 @@ void asetaVarimaailma(int teema)
         hints->setColorScheme(Qt::ColorScheme::Light);
         break;
     case TummaTeema:
+    case GerlitekTeema:
         hints->setColorScheme(Qt::ColorScheme::Dark);
         break;
     default:
@@ -203,10 +327,7 @@ bool palettiaAsetetaan = false;
 
 QPalette kiinteaPaletti()
 {
-    const bool tumma = valittuTeema == TummaTeema
-            || (valittuTeema == JarjestelmanTeema
-                && QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark);
-    return tumma ? fusionDarkPalette() : fusionLightPalette();
+    return teemanPaletti(valittuTeema);
 }
 
 void asetaPaletti(const QPalette &paletti)
@@ -290,11 +411,8 @@ void sovellaWindowsTeema()
         return;
     }
 
-    const bool tumma = valittuTeema == TummaTeema
-            || (valittuTeema == JarjestelmanTeema
-                && QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark);
     kiinteaPalettiKaytossa = true;
-    QApplication::setPalette(tumma ? fusionDarkPalette() : fusionLightPalette());
+    QApplication::setPalette(teemanPaletti(valittuTeema));
 }
 #endif
 #endif
@@ -368,6 +486,7 @@ UlkoasuMaaritys::UlkoasuMaaritys() :
     connect(ui->jarjestelmaTeema, &QRadioButton::clicked, this, &UlkoasuMaaritys::vaihdaTeema);
     connect(ui->vaaleaTeema, &QRadioButton::clicked, this, &UlkoasuMaaritys::vaihdaTeema);
     connect(ui->tummaTeema, &QRadioButton::clicked, this, &UlkoasuMaaritys::vaihdaTeema);
+    connect(ui->gerlitekTeema, &QRadioButton::clicked, this, &UlkoasuMaaritys::vaihdaTeema);
 #ifdef Q_OS_WIN
     connect(QGuiApplication::styleHints()->accessibility(), &QAccessibilityHints::contrastPreferenceChanged,
             this, &UlkoasuMaaritys::paivitaTeemaValinnat);
@@ -428,6 +547,9 @@ bool UlkoasuMaaritys::nollaa()
     case TummaTeema:
         ui->tummaTeema->setChecked(true);
         break;
+    case GerlitekTeema:
+        ui->gerlitekTeema->setChecked(true);
+        break;
     case JarjestelmanTeema:
     default:
         ui->jarjestelmaTeema->setChecked(true);
@@ -445,6 +567,7 @@ void UlkoasuMaaritys::paivitaTeemaValinnat()
     ui->jarjestelmaTeema->setEnabled(!korkeaKontrasti);
     ui->vaaleaTeema->setEnabled(!korkeaKontrasti);
     ui->tummaTeema->setEnabled(!korkeaKontrasti);
+    ui->gerlitekTeema->setEnabled(!korkeaKontrasti);
     ui->korkeaKontrastiInfo->setVisible(korkeaKontrasti);
 #endif
 }
@@ -453,7 +576,7 @@ void UlkoasuMaaritys::asetaFontti()
 {
     if( ui->oletusfontti->isChecked()) {
         kp()->settings()->remove("Fontti");
-        qApp->setFont( oletusfontti__ );
+        qApp->setFont( teemanOletusfontti() );
     } else {
         QFont fontti = ui->fonttiCombo->currentFont();
         qApp->setFont( QFont( fontti.family(), ui->kokoCombo->currentData().toInt() ) );
@@ -476,6 +599,8 @@ void UlkoasuMaaritys::vaihdaTeema()
         teema = VaaleaTeema;
     } else if (ui->tummaTeema->isChecked()) {
         teema = TummaTeema;
+    } else if (ui->gerlitekTeema->isChecked()) {
+        teema = GerlitekTeema;
     }
 
     kp()->settings()->setValue("Teema", teema);
@@ -513,6 +638,15 @@ void UlkoasuMaaritys::vaihdaTilikarttaKieli()
         kp()->settings()->setValue(kieliAvain, ui->tilikarttaKieli->kieli());
 }
 
+QFont UlkoasuMaaritys::teemanOletusfontti()
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+    if (teemaAsetus() == GerlitekTeema)
+        return gerlitekFontti();
+#endif
+    return oletusfontti__;
+}
+
 int UlkoasuMaaritys::teemaAsetus()
 {
     const int teema = kp() ? kp()->settings()->value("Teema", JarjestelmanTeema).toInt()
@@ -525,23 +659,28 @@ int UlkoasuMaaritys::teemaAsetus()
 #if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
 void UlkoasuMaaritys::asetaTeema(QApplication &app, int teemaAsetus)
 {
+    // Tyyli vaihdetaan ennen palettia, koska tyylin vaihto voi nollata paletin.
+    asetaTyyli(app, teemaAsetus == GerlitekTeema);
+    // Käyttäjän itse valitsemaa kirjasinta ei korvata.
+    if (kp() && kp()->settings()->value("Fontti").toString().isEmpty())
+        app.setFont(teemaAsetus == GerlitekTeema ? gerlitekFontti() : oletusfontti__);
 #if defined(Q_OS_MACOS)
-    Q_UNUSED(app)
     valittuTeema = teemaAsetus;
     asetaVarimaailma(teemaAsetus);
     paivitaMacPaletti();
 #elif defined(Q_OS_WIN)
-    Q_UNUSED(app);
-    valittuTeema = (teemaAsetus == VaaleaTeema || teemaAsetus == TummaTeema)
+    valittuTeema = (teemaAsetus == VaaleaTeema || teemaAsetus == TummaTeema
+                    || teemaAsetus == GerlitekTeema)
             ? teemaAsetus : JarjestelmanTeema;
     // Värimaailma asetetaan myös Windowsissa, koska se määrää otsikkopalkin värin.
     asetaVarimaailma(valittuTeema);
     sovellaWindowsTeema();
 #else
     if (kiinteatPaletit()) {
-        const bool tumma = teemaAsetus == TummaTeema;
-        asetaVarimaailma(tumma ? TummaTeema : VaaleaTeema);
-        app.setPalette(tumma ? fusionDarkPalette() : fusionLightPalette());
+        const int teema = (teemaAsetus == TummaTeema || teemaAsetus == GerlitekTeema)
+                ? teemaAsetus : VaaleaTeema;
+        asetaVarimaailma(teema);
+        app.setPalette(teemanPaletti(teema));
         return;
     }
 
@@ -552,6 +691,7 @@ void UlkoasuMaaritys::asetaTeema(QApplication &app, int teemaAsetus)
 
 void UlkoasuMaaritys::alustaTeema(QApplication &app)
 {
+    oletusfontti__ = app.font();
     app.installEventFilter(new PalettiSuodatin(&app));
 #if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
 #if defined(Q_OS_MACOS)

@@ -4,6 +4,10 @@
         <file>tervetuloa.html</file>
         <file>FreeSans.ttf</file>
         <file>FreeMono.ttf</file>
+        <file>Inter-Regular.ttf</file>
+        <file>Inter-Bold.ttf</file>
+        <file>Inter-Italic.ttf</file>
+        <file>Inter-LICENSE.txt</file>
         <file>svenska.html</file>
         <file>pro.html</file>
     </qresource>

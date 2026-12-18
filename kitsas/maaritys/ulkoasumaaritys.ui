@@ -57,6 +57,13 @@
       </widget>
      </item>
      <item>
+      <widget class="QRadioButton" name="gerlitekTeema">
+       <property name="text">
+        <string>Gerlitek</string>
+       </property>
+      </widget>
+     </item>
+     <item>
       <widget class="QLabel" name="korkeaKontrastiInfo">
        <property name="visible">
         <bool>false</bool>

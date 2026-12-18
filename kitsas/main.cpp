@@ -150,8 +150,7 @@ int main(int argc, char *argv[])
 
 #endif
 
-    // Fonttimääritykset
-    UlkoasuMaaritys::oletusfontti__ = a.font();
+    // Fonttimääritykset (oletusfontti on otettu talteen teeman alustuksessa)
     QString fonttinimi = kp()->settings()->value("Fontti").toString();
     if( !fonttinimi.isEmpty()) {
         a.setFont( QFont( fonttinimi, kp()->settings()->value("FonttiKoko").toInt()) );

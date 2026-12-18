@@ -197,6 +197,12 @@ a
     text-decoration: none;
 }
 
+/* Ilmoituslaatikoiden tausta on aina vaalea, joten linkin väri ei saa seurata teemaa. */
+td.content p a, table.vinkki li a
+{
+    color: #0a3d7a;
+}
+
 table.saldot
 {
     border: 0px solid palette(base);
