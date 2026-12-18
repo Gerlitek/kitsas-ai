@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="#7D8AA3" d="M4 6h9 M19 6h1 M4 12h3 M13 12h7 M4 18h10 M20 18h0"/>
+  <circle cx="16" cy="6" r="2.2" stroke="#7D8AA3"/>
+  <circle cx="10" cy="12" r="2.2" stroke="#7D8AA3"/>
+  <circle cx="17" cy="18" r="2.2" stroke="#7D8AA3"/>
+</svg>
